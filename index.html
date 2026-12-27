@@ -88,15 +88,22 @@
             <g class="face">
               <ellipse class="eye" cx="96" cy="168" rx="13" ry="16" fill="#f4efe6"/>
               <ellipse class="eye" cx="144" cy="168" rx="13" ry="16" fill="#f4efe6"/>
-              <circle class="pupil" cx="99" cy="171" r="6.2" fill="#141418"/>
-              <circle class="pupil" cx="147" cy="171" r="6.2" fill="#141418"/>
-              <circle cx="101.4" cy="168.4" r="2.1" fill="#fff"/>
-              <circle cx="149.4" cy="168.4" r="2.1" fill="#fff"/>
-              <path class="brow" d="M82 150c8-8 20-8 28-2" fill="none" stroke="#0b0b0e" stroke-width="4" stroke-linecap="round"/>
-              <path class="brow" d="M130 148c8-6 20-6 28 2" fill="none" stroke="#0b0b0e" stroke-width="4" stroke-linecap="round"/>
-              <path class="mouth" d="M104 204c10 10 22 10 32 0" fill="none" stroke="#0b0b0e" stroke-width="4.2" stroke-linecap="round"/>
+              <g class="look">
+                <circle class="pupil" cx="99" cy="171" r="6.2" fill="#141418"/>
+                <circle class="pupil" cx="147" cy="171" r="6.2" fill="#141418"/>
+                <circle class="glint" cx="101.4" cy="168.4" r="2.1" fill="#fff"/>
+                <circle class="glint" cx="149.4" cy="168.4" r="2.1" fill="#fff"/>
+              </g>
+              <path class="brow brow-l" d="M82 150c8-8 20-8 28-2" fill="none" stroke="#0b0b0e" stroke-width="4" stroke-linecap="round"/>
+              <path class="brow brow-r" d="M130 148c8-6 20-6 28 2" fill="none" stroke="#0b0b0e" stroke-width="4" stroke-linecap="round"/>
+              <path class="mouth mouth-smile" d="M104 204c10 10 22 10 32 0" fill="none" stroke="#0b0b0e" stroke-width="4.2" stroke-linecap="round"/>
+              <path class="mouth mouth-nervous" d="M102 206c6-7 12 7 18 0c6-7 12 7 18 0" fill="none" stroke="#0b0b0e" stroke-width="4.2" stroke-linecap="round"/>
               <ellipse cx="78" cy="188" rx="8" ry="5" fill="#c4453a" opacity="0.35"/>
               <ellipse cx="162" cy="188" rx="8" ry="5" fill="#c4453a" opacity="0.35"/>
+              <g class="sweat" aria-hidden="true">
+                <path class="drop drop-a" d="M168 142c0 0 7 9 7 13a7 7 0 1 1-14 0c0-4 7-13 7-13z" fill="#7ec8ff"/>
+                <path class="drop drop-b" d="M70 150c0 0 5.5 7 5.5 10.5a5.5 5.5 0 1 1-11 0c0-3.5 5.5-10.5 5.5-10.5z" fill="#7ec8ff"/>
+              </g>
             </g>
           </g>
 
@@ -127,6 +134,27 @@
           <g class="flame" id="flame" filter="url(#softGlow)">
             <ellipse class="flame-outer" cx="166" cy="90" rx="11" ry="16" fill="url(#flameGrad)"/>
             <ellipse class="flame-inner" cx="166" cy="93" rx="5" ry="8" fill="#fff8d0"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="aftermath" id="aftermath" hidden aria-hidden="true">
+        <svg viewBox="0 0 240 220" class="aftermath-svg">
+          <ellipse cx="120" cy="168" rx="70" ry="16" fill="#2a211c" opacity="0.12"/>
+          <circle cx="78" cy="128" r="28" fill="#3a332e" opacity="0.55"/>
+          <circle cx="120" cy="108" r="36" fill="#4a433c" opacity="0.5"/>
+          <circle cx="158" cy="130" r="26" fill="#2f2a26" opacity="0.5"/>
+          <g class="dizzy">
+            <circle cx="96" cy="118" r="16" fill="#f4efe6"/>
+            <circle cx="144" cy="118" r="16" fill="#f4efe6"/>
+            <path d="M90 118c4-6 8-6 12 0c-4 6-8 6-12 0z" fill="none" stroke="#1b1410" stroke-width="2.4"/>
+            <path d="M138 118c4-6 8-6 12 0c-4 6-8 6-12 0z" fill="none" stroke="#1b1410" stroke-width="2.4"/>
+            <path d="M104 146c10 8 22 8 32 0" fill="none" stroke="#1b1410" stroke-width="3.4" stroke-linecap="round"/>
+          </g>
+          <g class="stars">
+            <path d="M48 78l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#f0b429"/>
+            <path d="M188 70l3.5 7 8 1-6 5 2 8-7.5-4.5-7.5 4.5 2-8-6-5 8-1z" fill="#f0b429"/>
+            <path d="M120 52l3 6 7 .8-5.2 4.4 1.6 6.8-6.4-3.8-6.4 3.8 1.6-6.8-5.2-4.4 7-.8z" fill="#ffcf4a"/>
           </g>
         </svg>
       </div>

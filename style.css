@@ -1,14 +1,14 @@
 :root {
-  --bg: #14090c;
-  --bg-deep: #090406;
-  --ink: #f6efe6;
-  --muted: #cbb8a8;
-  --accent: #ff8a2a;
-  --accent-hot: #ffd15a;
-  --danger: #e23b2f;
-  --btn: #ff7a1a;
+  --bg: #ffffff;
+  --bg-deep: #ffffff;
+  --ink: #1b1410;
+  --muted: #5a514a;
+  --accent: #e85d04;
+  --accent-hot: #c2410c;
+  --danger: #d62828;
+  --btn: #f06a12;
   --btn-ink: #1a0c06;
-  --stop: rgba(246, 239, 230, 0.42);
+  --stop: #6d645c;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -35,8 +35,7 @@ body {
   min-height: 100dvh;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 90% 55% at 50% 42%, #3a1614 0%, transparent 58%),
-    radial-gradient(ellipse 70% 40% at 50% 100%, #2a120c 0%, transparent 55%),
+    radial-gradient(ellipse 70% 42% at 50% 46%, #fff4ea 0%, transparent 62%),
     var(--bg);
 }
 
@@ -58,14 +57,14 @@ button {
 .flash {
   position: fixed;
   inset: 0;
-  background: #fff6d8;
+  background: #fff;
   opacity: 0;
   pointer-events: none;
-  z-index: 6;
+  z-index: 5;
 }
 
 .flash.is-on {
-  animation: flash-bang 700ms ease-out forwards;
+  animation: flash-bang 900ms ease-out forwards;
 }
 
 .app {
@@ -98,7 +97,7 @@ h1 {
   margin: 0;
   font-size: clamp(1.8rem, 7vw, 2.6rem);
   letter-spacing: 0.02em;
-  text-shadow: 0 2px 18px rgba(255, 122, 26, 0.28);
+  color: var(--ink);
 }
 
 .tagline {
@@ -117,7 +116,7 @@ h1 {
 .bomb-wrap {
   width: min(72vw, 46vh, 340px);
   transform-origin: 50% 70%;
-  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.45));
+  filter: drop-shadow(0 16px 18px rgba(40, 22, 12, 0.22));
 }
 
 .bomb {
@@ -138,7 +137,7 @@ body.is-armed .flame {
 }
 
 body.is-armed .bomb-wrap {
-  animation: bomb-tremble 140ms linear infinite;
+  animation: bomb-tremble 110ms linear infinite;
 }
 
 body.is-armed .bomb-body {
@@ -161,15 +160,16 @@ body.is-exploded .bomb-wrap {
 .boum {
   position: absolute;
   margin: 0;
-  font-size: clamp(3.2rem, 16vw, 6.4rem);
+  font-size: clamp(3.6rem, 18vw, 7.2rem);
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: #fff4c8;
+  color: #b10f0f;
   text-shadow:
-    0 0 18px #ff7a1a,
-    0 6px 0 #8a2208,
-    0 12px 28px rgba(0, 0, 0, 0.55);
-  z-index: 5;
+    0 0 0 #3b0707,
+    0 5px 0 #3b0707,
+    0 0 28px rgba(177, 15, 15, 0.45),
+    0 12px 26px rgba(40, 8, 8, 0.28);
+  z-index: 7;
   pointer-events: none;
 }
 
@@ -204,15 +204,15 @@ body.is-exploded .bomb-wrap {
   font-weight: 800;
   letter-spacing: 0.03em;
   box-shadow:
-    0 8px 0 #8a3208,
-    0 14px 24px rgba(0, 0, 0, 0.35);
+    0 8px 0 #b84308,
+    0 12px 20px rgba(184, 67, 8, 0.22);
 }
 
 .btn-main:active {
   transform: translateY(3px);
   box-shadow:
-    0 5px 0 #8a3208,
-    0 8px 16px rgba(0, 0, 0, 0.3);
+    0 5px 0 #b84308,
+    0 8px 14px rgba(184, 67, 8, 0.18);
 }
 
 .hint {
@@ -238,8 +238,9 @@ body.is-exploded .bomb-wrap {
   height: 42px;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
+  background: #f4f1ee;
   color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px #d9d1c9;
   display: grid;
   place-items: center;
 }
@@ -268,7 +269,7 @@ body.is-exploded .bomb-wrap {
   z-index: 8;
   border: 0;
   background: transparent;
-  color: rgba(246, 239, 230, 0.58);
+  color: var(--stop);
   font-size: 0.82rem;
   letter-spacing: 0.04em;
   padding: 10px 12px;
@@ -277,7 +278,7 @@ body.is-exploded .bomb-wrap {
 }
 
 body.is-exploded {
-  animation: screen-shake 520ms ease-out;
+  animation: screen-shake 780ms ease-out;
 }
 
 body.is-exploded .top,
@@ -304,9 +305,11 @@ body.is-exploded .hint {
 }
 
 @keyframes flash-bang {
-  0% { opacity: 0.95; }
-  18% { opacity: 0.7; }
-  100% { opacity: 0; }
+  0% { opacity: 1; background: #fffef6; }
+  7% { opacity: 1; background: #1a0505; }
+  16% { opacity: 0.92; background: #ff3b00; }
+  38% { opacity: 0.45; background: #ff7a1a; }
+  100% { opacity: 0; background: #ff7a1a; }
 }
 
 @keyframes boum-pop {
@@ -323,11 +326,13 @@ body.is-exploded .hint {
 
 @keyframes screen-shake {
   0%, 100% { transform: translate(0, 0); }
-  15% { transform: translate(-8px, 4px); }
-  30% { transform: translate(7px, -5px); }
-  45% { transform: translate(-5px, -3px); }
-  60% { transform: translate(4px, 3px); }
-  75% { transform: translate(-2px, 1px); }
+  10% { transform: translate(-14px, 8px); }
+  20% { transform: translate(13px, -10px); }
+  32% { transform: translate(-11px, -7px); }
+  44% { transform: translate(10px, 8px); }
+  58% { transform: translate(-7px, 4px); }
+  72% { transform: translate(4px, -3px); }
+  86% { transform: translate(-2px, 1px); }
 }
 
 @media (min-width: 800px) {

@@ -22,13 +22,15 @@
   var explodeAt = 0;
   var tickTimer = 0;
   var watchTimer = 0;
+  var tickAnchor = 0;
+  var tickCount = 0;
   var tickIsTac = false;
   var wakeLock = null;
   var audioCtx = null;
   var masterGain = null;
   var noiseBuffer = null;
-  var htmlPools = { tic: [], tac: [], boom: [], tension: [] };
-  var htmlCursor = { tic: 0, tac: 0, boom: 0, tension: 0 };
+  var htmlPools = { tic: [], tac: [], boom: [] };
+  var htmlCursor = { tic: 0, tac: 0, boom: 0 };
   var htmlReady = false;
   var htmlUnlocked = false;
   var particles = [];
@@ -37,7 +39,13 @@
   var lastSpark = 0;
 
   function randomDurationMs() {
-    return MIN_MS + Math.floor(Math.random() * (MAX_MS - MIN_MS + 1));
+    var span = MAX_MS - MIN_MS + 1;
+    if (window.crypto && window.crypto.getRandomValues) {
+      var buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return MIN_MS + (buf[0] % span);
+    }
+    return MIN_MS + Math.floor(Math.random() * span);
   }
 
   function setBodyState(name) {
@@ -280,46 +288,26 @@
     return samples;
   }
 
-  function synthTension(sampleRate) {
-    var duration = 2.4;
-    var n = Math.floor(sampleRate * duration);
-    var samples = new Float32Array(n);
-    var i;
-    for (i = 0; i < n; i += 1) {
-      var t = i / sampleRate;
-      var beat = t % 0.8;
-      var lub = Math.exp(-beat * 18) * Math.sin(2 * Math.PI * 52 * t);
-      var dubT = beat - 0.18;
-      var dub = dubT > 0 ? Math.exp(-dubT * 22) * Math.sin(2 * Math.PI * 46 * t) * 0.72 : 0;
-      var drone = Math.sin(2 * Math.PI * 41 * t) * 0.16 + Math.sin(2 * Math.PI * 61.5 * t) * 0.07;
-      var air = (Math.random() * 2 - 1) * 0.025;
-      var fade = 1;
-      if (t < 0.04) fade = t / 0.04;
-      if (t > duration - 0.04) fade = (duration - t) / 0.04;
-      samples[i] = softClip((lub * 0.55 + dub * 0.5 + drone + air) * fade) * 0.42;
-    }
-    return samples;
-  }
-
   function synthBoom(sampleRate) {
-    var duration = 2.25;
+    var duration = 2.45;
     var n = Math.floor(sampleRate * duration);
     var samples = new Float32Array(n);
+    var lp = 0;
     var i;
     for (i = 0; i < n; i += 1) {
       var t = i / sampleRate;
-      var crack = (Math.random() * 2 - 1) * Math.exp(-t * 55) * (t < 0.012 ? 1.8 : 0.9);
-      var shock = Math.sin(2 * Math.PI * 180 * t) * Math.exp(-t * 38) * 0.7;
-      var subFreq = 118 * Math.pow(22 / 118, Math.min(t / 0.95, 1));
-      var sub = Math.sin(2 * Math.PI * subFreq * t) * Math.exp(-t * 1.55) * 1.15;
-      var roarFreq = 78 - 46 * Math.min(t / 0.8, 1);
-      var roar = Math.sin(2 * Math.PI * roarFreq * t);
-      roar = softClip(roar * 2.4) * Math.exp(-t * 1.9) * 0.72;
-      var blast = (Math.random() * 2 - 1) * Math.exp(-t * 2.6) * 0.95;
-      var debris = (Math.random() * 2 - 1) * Math.exp(-t * 1.35) * (t > 0.04 ? 0.38 : 0.1);
-      var sizzle = (Math.random() * 2 - 1) * Math.exp(-t * 1.1) * 0.22;
-      var mixed = crack + shock + sub + roar + blast + debris + sizzle;
-      samples[i] = softClip(mixed * 1.55);
+      var subFreq = 72 * Math.pow(42 / 72, Math.min(t / 1.05, 1));
+      var sub = Math.sin(2 * Math.PI * subFreq * t) * Math.exp(-t * 1.25) * 1.25;
+      var bass = Math.sin(2 * Math.PI * 96 * t) * Math.exp(-t * 1.7) * 0.72;
+      var warm = Math.sin(2 * Math.PI * 138 * t) * Math.exp(-t * 2.1) * 0.48;
+      var chest = Math.sin(2 * Math.PI * 54 * t) * Math.exp(-t * 1.45) * 0.9;
+      var thump = Math.sin(2 * Math.PI * 68 * t) * Math.exp(-t * 16) * 0.85;
+      var raw = Math.random() * 2 - 1;
+      lp += 0.08 * (raw - lp);
+      var roar = softClip(lp * 3.2) * Math.exp(-t * 1.55) * 0.95;
+      var rumble = Math.sin(2 * Math.PI * (48 - 10 * Math.min(t / 1.6, 1)) * t) * Math.exp(-t * 1.15) * 0.55;
+      var mixed = sub + bass + warm + chest + thump + roar + rumble;
+      samples[i] = softClip(mixed * 1.35);
     }
     return samples;
   }
@@ -348,20 +336,18 @@
     htmlPools.tic = makeAudioPool(encodeWav(synthTick(false, rate), rate), 3);
     htmlPools.tac = makeAudioPool(encodeWav(synthTick(true, rate), rate), 3);
     htmlPools.boom = makeAudioPool(encodeWav(synthBoom(rate), rate), 2);
-    htmlPools.tension = makeAudioPool(encodeWav(synthTension(rate), rate), 1);
-    htmlPools.tension[0].loop = true;
     htmlReady = true;
   }
 
   function applyHtmlMute() {
-    var names = ["tic", "tac", "boom", "tension"];
+    var names = ["tic", "tac", "boom"];
     var n;
     var i;
     for (n = 0; n < names.length; n += 1) {
       var pool = htmlPools[names[n]];
       for (i = 0; i < pool.length; i += 1) {
         pool[i].muted = muted;
-        pool[i].volume = muted ? 0 : names[n] === "tension" ? 0.46 : 1;
+        pool[i].volume = muted ? 0 : 1;
       }
     }
   }
@@ -372,7 +358,7 @@
       applyHtmlMute();
       return;
     }
-    var names = ["tic", "tac", "boom", "tension"];
+    var names = ["tic", "tac", "boom"];
     var n;
     var i;
     for (n = 0; n < names.length; n += 1) {
@@ -391,7 +377,7 @@
                 try {
                   audio.currentTime = 0;
                 } catch (e) {}
-                audio.volume = muted ? 0 : kind === "tension" ? 0.46 : 1;
+                audio.volume = muted ? 0 : 1;
                 audio.muted = muted;
               }
             }).catch(function () {});
@@ -400,34 +386,6 @@
       }
     }
     htmlUnlocked = true;
-  }
-
-  function startTension() {
-    if (!htmlReady || muted) return;
-    var audio = htmlPools.tension[0];
-    if (!audio) return;
-    audio._playId += 1;
-    audio.loop = true;
-    audio.muted = false;
-    audio.volume = 0.46;
-    try {
-      audio.currentTime = 0;
-    } catch (e) {}
-    var playPromise = audio.play();
-    if (playPromise && playPromise.catch) playPromise.catch(function () {});
-  }
-
-  function stopTension() {
-    if (!htmlReady) return;
-    var audio = htmlPools.tension[0];
-    if (!audio) return;
-    audio._playId += 1;
-    try {
-      audio.pause();
-    } catch (e) {}
-    try {
-      audio.currentTime = 0;
-    } catch (e2) {}
   }
 
   function playHtml(name) {
@@ -444,7 +402,7 @@
       audio.currentTime = 0;
     } catch (e2) {}
     audio.muted = false;
-    audio.volume = name === "tension" ? 0.46 : 1;
+    audio.volume = 1;
     var playPromise = audio.play();
     return playPromise || true;
   }
@@ -560,8 +518,8 @@
     var sub = audioCtx.createOscillator();
     var subGain = audioCtx.createGain();
     sub.type = "sine";
-    sub.frequency.setValueAtTime(118, t);
-    sub.frequency.exponentialRampToValueAtTime(22, t + 0.95);
+    sub.frequency.setValueAtTime(78, t);
+    sub.frequency.exponentialRampToValueAtTime(42, t + 1.05);
     subGain.gain.setValueAtTime(0.0001, t);
     subGain.gain.exponentialRampToValueAtTime(1, t + 0.012);
     subGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.55);
@@ -575,13 +533,13 @@
     var boomFilter = audioCtx.createBiquadFilter();
     var boomGain = audioCtx.createGain();
     boomOsc.type = "sawtooth";
-    boomOsc.frequency.setValueAtTime(70, t);
-    boomOsc.frequency.exponentialRampToValueAtTime(32, t + 0.7);
+    boomOsc.frequency.setValueAtTime(96, t);
+    boomOsc.frequency.exponentialRampToValueAtTime(48, t + 0.85);
     shaper.curve = makeDistortionCurve(48);
     shaper.oversample = "2x";
     boomFilter.type = "lowpass";
-    boomFilter.frequency.setValueAtTime(420, t);
-    boomFilter.frequency.exponentialRampToValueAtTime(70, t + 0.9);
+    boomFilter.frequency.setValueAtTime(220, t);
+    boomFilter.frequency.exponentialRampToValueAtTime(60, t + 1.05);
     boomGain.gain.setValueAtTime(0.0001, t);
     boomGain.gain.exponentialRampToValueAtTime(0.62, t + 0.01);
     boomGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
@@ -597,8 +555,8 @@
     var blastGain = audioCtx.createGain();
     blast.buffer = noiseBuffer;
     blastFilter.type = "lowpass";
-    blastFilter.frequency.setValueAtTime(3800, t);
-    blastFilter.frequency.exponentialRampToValueAtTime(90, t + 1.15);
+    blastFilter.frequency.setValueAtTime(680, t);
+    blastFilter.frequency.exponentialRampToValueAtTime(70, t + 1.35);
     blastGain.gain.setValueAtTime(0.0001, t);
     blastGain.gain.exponentialRampToValueAtTime(1, t + 0.008);
     blastGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
@@ -613,7 +571,7 @@
     var crackGain = audioCtx.createGain();
     crack.buffer = noiseBuffer;
     crackFilter.type = "bandpass";
-    crackFilter.frequency.value = 1400;
+    crackFilter.frequency.value = 280;
     crackFilter.Q.value = 0.7;
     crackGain.gain.setValueAtTime(1, t);
     crackGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
@@ -626,8 +584,8 @@
     var rumble = audioCtx.createOscillator();
     var rumbleGain = audioCtx.createGain();
     rumble.type = "triangle";
-    rumble.frequency.setValueAtTime(48, t);
-    rumble.frequency.linearRampToValueAtTime(22, t + 1.5);
+    rumble.frequency.setValueAtTime(58, t);
+    rumble.frequency.linearRampToValueAtTime(36, t + 1.7);
     rumbleGain.gain.setValueAtTime(0.0001, t + 0.04);
     rumbleGain.gain.exponentialRampToValueAtTime(0.28, t + 0.12);
     rumbleGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
@@ -675,6 +633,20 @@
     }
   }
 
+  function pumpTicks() {
+    if (state !== "armed") return;
+    var now = performance.now();
+    var due = tickAnchor + tickCount * TICK_MS;
+    if (now >= due) {
+      playTick();
+      tickCount += 1;
+      while (tickAnchor + tickCount * TICK_MS < now - TICK_MS) {
+        tickCount += 1;
+      }
+    }
+    if (Date.now() >= explodeAt) explode();
+  }
+
   function showIdle(message) {
     state = "idle";
     sparksOn = false;
@@ -687,8 +659,22 @@
     flash.classList.remove("is-on");
     tagline.textContent = message || "Passez le téléphone. La mèche brûle…";
     hint.classList.remove("is-concealed");
-    stopTension();
+    hideAftermath();
     releaseWakeLock();
+  }
+
+  function hideAftermath() {
+    var aftermath = document.getElementById("aftermath");
+    aftermath.hidden = true;
+    aftermath.classList.remove("is-on");
+  }
+
+  function showAftermath() {
+    var aftermath = document.getElementById("aftermath");
+    aftermath.hidden = false;
+    aftermath.classList.remove("is-on");
+    void aftermath.offsetWidth;
+    aftermath.classList.add("is-on");
   }
 
   function explode() {
@@ -712,7 +698,7 @@
 
     var center = bombCenter();
     spawnExplosion(center.x, center.y);
-    stopTension();
+    showAftermath();
     playBoom();
 
     if (navigator.vibrate) {
@@ -732,17 +718,17 @@
     restartBtn.hidden = true;
     stopBtn.hidden = false;
     boum.hidden = true;
+    hideAftermath();
     hint.classList.add("is-concealed");
     tagline.textContent = "Tic… tac… tic… tac…";
     requestWakeLock();
-    startTension();
     playTick();
-    tickTimer = window.setInterval(function () {
-      if (state === "armed") playTick();
-    }, TICK_MS);
+    tickAnchor = performance.now();
+    tickCount = 1;
+    tickTimer = window.setInterval(pumpTicks, 20);
     watchTimer = window.setInterval(function () {
       if (state === "armed" && Date.now() >= explodeAt) explode();
-    }, 80);
+    }, 50);
   }
 
   function unlockFromGesture() {
@@ -777,12 +763,9 @@
     muteBtn.setAttribute("aria-label", muted ? "Activer le son" : "Couper le son");
     if (masterGain) masterGain.gain.value = muted ? 0 : 1;
     applyHtmlMute();
-    if (muted) {
-      stopTension();
-    } else {
+    if (!muted) {
       unlockAudio();
       playHtml("tic");
-      if (state === "armed") startTension();
     }
   });
 

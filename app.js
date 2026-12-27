@@ -3,7 +3,9 @@
 
   var MIN_MS = 20000;
   var MAX_MS = 90000;
-  var TICK_MS = 500;
+  var CLASSIC_TICK_MS = 500;
+  var CHRONO_TICK_MS = 1000;
+  var MODE_KEY = "ticTacBoumSoundMode";
 
   var startBtn = document.getElementById("startBtn");
   var restartBtn = document.getElementById("restartBtn");
@@ -25,12 +27,16 @@
   var tickAnchor = 0;
   var tickCount = 0;
   var tickIsTac = false;
+  var tickMs = CLASSIC_TICK_MS;
+  var soundMode = "classic";
+  var fakeouts = [];
+  var holdingBreath = false;
   var wakeLock = null;
   var audioCtx = null;
   var masterGain = null;
   var noiseBuffer = null;
-  var htmlPools = { tic: [], tac: [], boom: [] };
-  var htmlCursor = { tic: 0, tac: 0, boom: 0 };
+  var htmlPools = { tic: [], tac: [], boom: [], chrono: [] };
+  var htmlCursor = { tic: 0, tac: 0, boom: 0, chrono: 0 };
   var htmlReady = false;
   var htmlUnlocked = false;
   var particles = [];
@@ -288,6 +294,35 @@
     return samples;
   }
 
+  function synthChrono(sampleRate) {
+    var duration = 0.26;
+    var n = Math.floor(sampleRate * duration);
+    var samples = new Float32Array(n);
+    var i;
+    var peak = 0.0001;
+    for (i = 0; i < n; i += 1) {
+      var t = i / sampleRate;
+      var beep = 0;
+      if (t < 0.07) {
+        var e1 = Math.exp(-t * 28);
+        beep += Math.sin(2 * Math.PI * 1760 * t) * e1 * 0.72;
+        beep += (Math.sin(2 * Math.PI * 1760 * t) >= 0 ? 0.18 : -0.18) * e1;
+      } else if (t >= 0.1 && t < 0.18) {
+        var t2 = t - 0.1;
+        var e2 = Math.exp(-t2 * 30);
+        beep += Math.sin(2 * Math.PI * 1480 * t2) * e2 * 0.78;
+        beep += (Math.sin(2 * Math.PI * 1480 * t2) >= 0 ? 0.16 : -0.16) * e2;
+      }
+      var metal = Math.sin(2 * Math.PI * 3120 * t) * Math.exp(-t * 40) * 0.08;
+      samples[i] = beep + metal;
+      peak = Math.max(peak, Math.abs(samples[i]));
+    }
+    for (i = 0; i < n; i += 1) {
+      samples[i] = softClip((samples[i] / peak) * 1.4) * 0.96;
+    }
+    return samples;
+  }
+
   function synthBoom(sampleRate) {
     var duration = 2.45;
     var n = Math.floor(sampleRate * duration);
@@ -336,11 +371,12 @@
     htmlPools.tic = makeAudioPool(encodeWav(synthTick(false, rate), rate), 3);
     htmlPools.tac = makeAudioPool(encodeWav(synthTick(true, rate), rate), 3);
     htmlPools.boom = makeAudioPool(encodeWav(synthBoom(rate), rate), 2);
+    htmlPools.chrono = makeAudioPool(encodeWav(synthChrono(rate), rate), 3);
     htmlReady = true;
   }
 
   function applyHtmlMute() {
-    var names = ["tic", "tac", "boom"];
+    var names = ["tic", "tac", "boom", "chrono"];
     var n;
     var i;
     for (n = 0; n < names.length; n += 1) {
@@ -358,7 +394,7 @@
       applyHtmlMute();
       return;
     }
-    var names = ["tic", "tac", "boom"];
+    var names = ["tic", "tac", "boom", "chrono"];
     var n;
     var i;
     for (n = 0; n < names.length; n += 1) {
@@ -497,8 +533,44 @@
     click.stop(t + 0.04);
   }
 
+  function playChronoBeep() {
+    if (muted) return;
+    var htmlPlay = playHtml("chrono");
+    if (htmlPlay && htmlPlay.then) {
+      htmlPlay.catch(function () {
+        playWebChrono();
+      });
+    } else if (!htmlPlay) {
+      playWebChrono();
+    }
+  }
+
+  function playWebChrono() {
+    if (!audioCtx || muted) return;
+    var t = audioCtx.currentTime;
+    function beep(start, freq) {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.22, start + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.07);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(start);
+      osc.stop(start + 0.08);
+    }
+    beep(t, 1760);
+    beep(t + 0.1, 1480);
+  }
+
   function playTick() {
     if (muted) return;
+    if (soundMode === "chrono") {
+      playChronoBeep();
+      return;
+    }
     var isTac = tickIsTac;
     tickIsTac = !tickIsTac;
     var htmlPlay = playHtml(isTac ? "tac" : "tic");
@@ -633,18 +705,77 @@
     }
   }
 
+  function randomUnit() {
+    if (window.crypto && window.crypto.getRandomValues) {
+      var buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return buf[0] / 4294967296;
+    }
+    return Math.random();
+  }
+
+  function scheduleFakeouts(duration) {
+    var pauses = [];
+    var count = 1 + Math.floor(randomUnit() * 3);
+    var guardStart = 2500;
+    var guardEnd = 1800;
+    var minGap = 2200;
+    var i;
+    var attempts = 0;
+    if (duration < 12000) count = 1;
+    while (pauses.length < count && attempts < 40) {
+      attempts += 1;
+      var pauseLen = 1000 + Math.floor(randomUnit() * 1001);
+      var latestStart = duration - guardEnd - pauseLen;
+      if (latestStart <= guardStart) break;
+      var start = guardStart + Math.floor(randomUnit() * (latestStart - guardStart + 1));
+      var end = start + pauseLen;
+      var overlaps = false;
+      for (i = 0; i < pauses.length; i += 1) {
+        if (!(end + minGap < pauses[i].start || start > pauses[i].end + minGap)) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (!overlaps) pauses.push({ start: start, end: end });
+    }
+    pauses.sort(function (a, b) {
+      return a.start - b.start;
+    });
+    return pauses;
+  }
+
+  function inFakeout(elapsed) {
+    var i;
+    for (i = 0; i < fakeouts.length; i += 1) {
+      if (elapsed >= fakeouts[i].start && elapsed < fakeouts[i].end) return true;
+    }
+    return false;
+  }
+
+  function setHolding(on) {
+    holdingBreath = on;
+    document.body.classList.toggle("is-holding", on);
+  }
+
   function pumpTicks() {
     if (state !== "armed") return;
+    if (Date.now() >= explodeAt) {
+      explode();
+      return;
+    }
+    var elapsed = Date.now() - (explodeAt - currentDuration);
+    var paused = inFakeout(elapsed);
+    setHolding(paused);
     var now = performance.now();
-    var due = tickAnchor + tickCount * TICK_MS;
+    var due = tickAnchor + tickCount * tickMs;
     if (now >= due) {
-      playTick();
+      if (!paused) playTick();
       tickCount += 1;
-      while (tickAnchor + tickCount * TICK_MS < now - TICK_MS) {
+      while (tickAnchor + tickCount * tickMs < now - tickMs) {
         tickCount += 1;
       }
     }
-    if (Date.now() >= explodeAt) explode();
   }
 
   function showIdle(message) {
@@ -660,6 +791,8 @@
     tagline.textContent = message || "Passez le téléphone. La mèche brûle…";
     hint.classList.remove("is-concealed");
     hideAftermath();
+    setHolding(false);
+    setModeLocked(false);
     releaseWakeLock();
   }
 
@@ -683,6 +816,8 @@
     clearTimers();
     sparksOn = false;
     setBodyState("exploded");
+    setHolding(false);
+    setModeLocked(false);
     stopBtn.hidden = true;
     startBtn.hidden = true;
     restartBtn.hidden = false;
@@ -706,21 +841,28 @@
     }
   }
 
+  var currentDuration = 0;
+
   function armBomb() {
     var duration = randomDurationMs();
+    currentDuration = duration;
     state = "armed";
     explodeAt = Date.now() + duration;
+    fakeouts = scheduleFakeouts(duration);
     tickIsTac = false;
+    tickMs = soundMode === "chrono" ? CHRONO_TICK_MS : CLASSIC_TICK_MS;
     sparksOn = true;
     particles = [];
     setBodyState("armed");
+    setHolding(false);
+    setModeLocked(true);
     startBtn.hidden = true;
     restartBtn.hidden = true;
     stopBtn.hidden = false;
     boum.hidden = true;
     hideAftermath();
     hint.classList.add("is-concealed");
-    tagline.textContent = "Tic… tac… tic… tac…";
+    tagline.textContent = soundMode === "chrono" ? "Bip… bip… bip…" : "Tic… tac… tic… tac…";
     requestWakeLock();
     playTick();
     tickAnchor = performance.now();
@@ -765,8 +907,41 @@
     applyHtmlMute();
     if (!muted) {
       unlockAudio();
-      playHtml("tic");
+      playHtml(soundMode === "chrono" ? "chrono" : "tic");
     }
+  });
+
+  function setModeLocked(locked) {
+    var buttons = document.querySelectorAll(".mode-btn");
+    var i;
+    for (i = 0; i < buttons.length; i += 1) {
+      buttons[i].disabled = locked;
+    }
+  }
+
+  function applySoundMode(mode, preview) {
+    soundMode = mode === "chrono" ? "chrono" : "classic";
+    tickMs = soundMode === "chrono" ? CHRONO_TICK_MS : CLASSIC_TICK_MS;
+    try {
+      window.localStorage.setItem(MODE_KEY, soundMode);
+    } catch (e) {}
+    var buttons = document.querySelectorAll(".mode-btn");
+    var i;
+    for (i = 0; i < buttons.length; i += 1) {
+      var active = buttons[i].getAttribute("data-mode") === soundMode;
+      buttons[i].classList.toggle("is-active", active);
+      buttons[i].setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    if (preview && state !== "armed") {
+      unlockAudio();
+      if (!muted) playHtml(soundMode === "chrono" ? "chrono" : "tic");
+    }
+  }
+
+  document.getElementById("soundMode").addEventListener("click", function (event) {
+    var btn = event.target.closest(".mode-btn");
+    if (!btn || state === "armed") return;
+    applySoundMode(btn.getAttribute("data-mode"), true);
   });
 
   document.addEventListener("visibilitychange", function () {
@@ -784,6 +959,11 @@
 
   setPlaybackSession();
   prepareHtmlSounds();
+  try {
+    applySoundMode(window.localStorage.getItem(MODE_KEY) || "classic", false);
+  } catch (e) {
+    applySoundMode("classic", false);
+  }
   muted = false;
   muteBtn.classList.remove("is-muted");
   muteBtn.setAttribute("aria-pressed", "false");

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14090c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Jeu de soirée Tic Tac Boum : une bombe au centre de l’écran, une mèche qui brûle, et une explosion surprise.">
+  <title>Tic Tac Boum</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='30' cy='38' r='18' fill='%23111'/%3E%3Cpath d='M38 22c6-8 14-8 16-2' stroke='%23c9843a' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='54' cy='18' r='4' fill='%23ffb347'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="flash" class="flash" aria-hidden="true"></div>
+  <canvas id="fx" class="fx" aria-hidden="true"></canvas>
+
+  <button
+    id="muteBtn"
+    class="mute-btn"
+    type="button"
+    aria-pressed="false"
+    aria-label="Couper le son"
+    title="Son"
+  >
+    <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+      <path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M18.7 6.3a8 8 0 0 1 0 11.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+    <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+      <path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+  </button>
+
+  <div class="app" id="app">
+    <header class="top">
+      <p class="eyebrow">Jeu de soirée</p>
+      <h1>Tic Tac Boum</h1>
+      <p class="tagline" id="tagline">Passez le téléphone. La mèche brûle…</p>
+    </header>
+
+    <main class="stage" id="stage">
+      <div class="bomb-wrap" id="bombWrap">
+        <svg class="bomb" id="bomb" viewBox="0 0 240 300" role="img" aria-label="Bombe de dessin animé">
+          <defs>
+            <radialGradient id="bodyGrad" cx="38%" cy="32%" r="70%">
+              <stop offset="0%" stop-color="#4a4a52"/>
+              <stop offset="42%" stop-color="#1c1c22"/>
+              <stop offset="100%" stop-color="#07070a"/>
+            </radialGradient>
+            <radialGradient id="shineGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="collarGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#d9a15a"/>
+              <stop offset="50%" stop-color="#8a5a28"/>
+              <stop offset="100%" stop-color="#4a2e12"/>
+            </linearGradient>
+            <linearGradient id="fuseGrad" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stop-color="#6b3e16"/>
+              <stop offset="100%" stop-color="#c9843a"/>
+            </linearGradient>
+            <radialGradient id="flameGrad" cx="50%" cy="70%" r="60%">
+              <stop offset="0%" stop-color="#fff6c2"/>
+              <stop offset="35%" stop-color="#ffd15a"/>
+              <stop offset="70%" stop-color="#ff7a18"/>
+              <stop offset="100%" stop-color="#ff3b00" stop-opacity="0"/>
+            </radialGradient>
+            <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.2" result="b"/>
+              <feMerge>
+                <feMergeNode in="b"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <ellipse class="bomb-shadow" cx="120" cy="278" rx="62" ry="10" fill="#000" opacity="0.38"/>
+
+          <g class="bomb-body">
+            <circle cx="120" cy="178" r="78" fill="url(#bodyGrad)"/>
+            <ellipse cx="92" cy="148" rx="28" ry="18" fill="url(#shineGrad)"/>
+            <path d="M62 198c18 28 98 28 116 0" fill="none" stroke="#000" stroke-opacity="0.28" stroke-width="10" stroke-linecap="round"/>
+
+            <g class="face">
+              <ellipse class="eye" cx="96" cy="168" rx="13" ry="16" fill="#f4efe6"/>
+              <ellipse class="eye" cx="144" cy="168" rx="13" ry="16" fill="#f4efe6"/>
+              <circle class="pupil" cx="99" cy="171" r="6.2" fill="#141418"/>
+              <circle class="pupil" cx="147" cy="171" r="6.2" fill="#141418"/>
+              <circle cx="101.4" cy="168.4" r="2.1" fill="#fff"/>
+              <circle cx="149.4" cy="168.4" r="2.1" fill="#fff"/>
+              <path class="brow" d="M82 150c8-8 20-8 28-2" fill="none" stroke="#0b0b0e" stroke-width="4" stroke-linecap="round"/>
+              <path class="brow" d="M130 148c8-6 20-6 28 2" fill="none" stroke="#0b0b0e" stroke-width="4" stroke-linecap="round"/>
+              <path class="mouth" d="M104 204c10 10 22 10 32 0" fill="none" stroke="#0b0b0e" stroke-width="4.2" stroke-linecap="round"/>
+              <ellipse cx="78" cy="188" rx="8" ry="5" fill="#c4453a" opacity="0.35"/>
+              <ellipse cx="162" cy="188" rx="8" ry="5" fill="#c4453a" opacity="0.35"/>
+            </g>
+          </g>
+
+          <g class="collar">
+            <rect x="104" y="92" width="32" height="22" rx="5" fill="url(#collarGrad)"/>
+            <rect x="108" y="96" width="24" height="5" rx="2" fill="#f0d2a0" opacity="0.45"/>
+          </g>
+
+          <path
+            class="fuse"
+            d="M120 94c2-18 18-28 34-24 14 4 18 16 12 26"
+            fill="none"
+            stroke="url(#fuseGrad)"
+            stroke-width="7"
+            stroke-linecap="round"
+          />
+          <path
+            class="fuse-twist"
+            d="M120 94c2-18 18-28 34-24 14 4 18 16 12 26"
+            fill="none"
+            stroke="#f0c27a"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-dasharray="3 7"
+            opacity="0.55"
+          />
+
+          <g class="flame" id="flame" filter="url(#softGlow)">
+            <ellipse class="flame-outer" cx="166" cy="90" rx="11" ry="16" fill="url(#flameGrad)"/>
+            <ellipse class="flame-inner" cx="166" cy="93" rx="5" ry="8" fill="#fff8d0"/>
+          </g>
+        </svg>
+      </div>
+
+      <p class="boum" id="boum" hidden>BOUM&nbsp;!</p>
+    </main>
+
+    <footer class="controls">
+      <div class="btn-slot">
+        <button id="startBtn" class="btn-main" type="button">Allumer</button>
+        <button id="restartBtn" class="btn-main" type="button" hidden>Relancer</button>
+      </div>
+      <p class="hint" id="hint">Durée secrète, entre 20 secondes et 1&nbsp;min&nbsp;30. Le son s’active au premier appui.</p>
+    </footer>
+  </div>
+
+  <button id="stopBtn" class="btn-stop" type="button" hidden>Arrêter</button>
+
+  <script src="app.js"></script>
+</body>
+</html>
